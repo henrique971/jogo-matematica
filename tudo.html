@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oráculo das Sombras · O Jogo</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400;1,600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --ink:#060210;
+  --parchment:#f0e6cc;
+  --gold:#c9a84c;
+  --gold-light:#e8c97a;
+  --panel:rgba(10,4,22,0.96);
+  --correct:#6fcf97;
+  --wrong:#eb5757;
+  --d-facil:#4caf8a;
+  --d-medio:#c9a84c;
+  --d-dificil:#9b59b6;
+  --d-insano:#e74c3c;
+}
+body{
+  background:var(--ink);
+  font-family:'Cormorant Garamond',Georgia,serif;
+  color:var(--parchment);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+/* COSMOS */
+#cosmos{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse at 20% 30%,#1a0530 0%,#03010a 65%,#000 100%);overflow:hidden}
+.star{position:absolute;border-radius:50%;background:#fff;animation:blink var(--d,3s) ease-in-out infinite var(--dl,0s)}
+@keyframes blink{0%,100%{opacity:var(--lo,.1);transform:scale(1)}50%{opacity:1;transform:scale(1.7)}}
+.nebula{position:absolute;border-radius:50%;filter:blur(90px);opacity:0.06;animation:drift 22s ease-in-out infinite alternate}
+@keyframes drift{0%{transform:translate(0,0)}100%{transform:translate(25px,18px)}}
+.rune{position:absolute;color:rgba(201,168,76,0.05);animation:floatRune var(--rd,8s) ease-in-out infinite var(--rdl,0s);pointer-events:none;user-select:none}
+@keyframes floatRune{0%,100%{transform:translateY(0) rotate(0deg);opacity:0.04}50%{transform:translateY(-22px) rotate(12deg);opacity:0.1}}
+/* FLASH */
+#flash{position:fixed;inset:0;z-index:999;pointer-events:none;opacity:0;transition:opacity .08s}
+#flash.green{background:radial-gradient(ellipse at center,rgba(111,207,151,.28),transparent 70%)}
+#flash.red{background:radial-gradient(ellipse at center,rgba(235,87,87,.28),transparent 70%)}
+/* WRAP */
+#wrap{position:relative;z-index:1;max-width:750px;margin:0 auto;padding:0 16px 100px}
+/* HEADER */
+.hd{text-align:center;padding:32px 0 14px}
+.hd-title{font-family:'Cinzel Decorative',serif;font-size:clamp(17px,3.8vw,34px);color:var(--gold);letter-spacing:5px;
+  text-shadow:0 0 60px rgba(201,168,76,.55),0 0 120px rgba(201,168,76,.18);margin-bottom:5px}
+.hd-sub{font-size:11px;font-style:italic;color:rgba(240,230,204,.28);letter-spacing:3px}
+.hd-line{height:1px;background:linear-gradient(90deg,transparent,rgba(201,168,76,.28),transparent);margin:18px 0 0}
+
+/* ===== TELA INTRO ===== */
+.intro{text-align:center;padding:30px 0;animation:rise .5s ease forwards}
+.intro-orb{width:110px;height:110px;border-radius:50%;margin:0 auto 22px;
+  background:radial-gradient(circle at 35% 35%,#7b3fa0,#1a0530);
+  border:2px solid rgba(201,168,76,.3);
+  box-shadow:0 0 60px rgba(123,63,160,.4),inset 0 0 30px rgba(201,168,76,.08);
+  display:flex;align-items:center;justify-content:center;font-size:44px;
+  animation:orbGlow 3s ease-in-out infinite alternate}
+@keyframes orbGlow{0%{box-shadow:0 0 60px rgba(123,63,160,.4)}100%{box-shadow:0 0 90px rgba(123,63,160,.7),0 0 160px rgba(201,168,76,.18)}}
+.intro-title{font-family:'Cinzel Decorative',serif;font-size:clamp(17px,3.5vw,26px);color:var(--gold);margin-bottom:6px;text-shadow:0 0 40px rgba(201,168,76,.35)}
+.intro-sub2{font-size:13px;font-style:italic;color:rgba(240,230,204,.32);letter-spacing:2px;margin-bottom:30px}
+
+/* DIFICULDADE CARDS */
+.diff-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:500px;margin:0 auto 28px}
+.diff-card{
+  background:rgba(10,4,22,.8);border:1px solid rgba(255,255,255,.1);
+  border-radius:16px;padding:20px 16px;cursor:pointer;text-align:center;
+  transition:all .3s cubic-bezier(.34,1.56,.64,1);position:relative;overflow:hidden;
+}
+.diff-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .3s;
+  background:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.06),transparent 70%)}
+.diff-card:hover::before{opacity:1}
+.diff-card:hover{transform:translateY(-5px) scale(1.03);box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.diff-card.selected{transform:translateY(-5px) scale(1.03)}
+
+.diff-card[data-diff="facil"]{border-color:rgba(76,175,138,.3)}
+.diff-card[data-diff="facil"]:hover,.diff-card[data-diff="facil"].selected{border-color:rgba(76,175,138,.7);box-shadow:0 0 30px rgba(76,175,138,.2)}
+.diff-card[data-diff="medio"]{border-color:rgba(201,168,76,.3)}
+.diff-card[data-diff="medio"]:hover,.diff-card[data-diff="medio"].selected{border-color:rgba(201,168,76,.7);box-shadow:0 0 30px rgba(201,168,76,.2)}
+.diff-card[data-diff="dificil"]{border-color:rgba(155,89,182,.3)}
+.diff-card[data-diff="dificil"]:hover,.diff-card[data-diff="dificil"].selected{border-color:rgba(155,89,182,.7);box-shadow:0 0 30px rgba(155,89,182,.2)}
+.diff-card[data-diff="insano"]{border-color:rgba(231,76,60,.3)}
+.diff-card[data-diff="insano"]:hover,.diff-card[data-diff="insano"].selected{border-color:rgba(231,76,60,.7);box-shadow:0 0 30px rgba(231,76,60,.25)}
+
+.diff-icon{font-size:32px;margin-bottom:8px}
+.diff-name{font-family:'Cinzel Decorative',serif;font-size:12px;letter-spacing:2px;margin-bottom:6px}
+.diff-card[data-diff="facil"] .diff-name{color:var(--d-facil)}
+.diff-card[data-diff="medio"] .diff-name{color:var(--d-medio)}
+.diff-card[data-diff="dificil"] .diff-name{color:var(--d-dificil)}
+.diff-card[data-diff="insano"] .diff-name{color:var(--d-insano)}
+.diff-desc{font-size:12px;color:rgba(240,230,204,.45);line-height:1.5;margin-bottom:8px}
+.diff-stats{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.diff-stat{font-size:9px;letter-spacing:1px;text-transform:uppercase;padding:2px 8px;border-radius:10px;background:rgba(255,255,255,.04)}
+.diff-card[data-diff="facil"] .diff-stat{color:var(--d-facil)}
+.diff-card[data-diff="medio"] .diff-stat{color:var(--d-medio)}
+.diff-card[data-diff="dificil"] .diff-stat{color:var(--d-dificil)}
+.diff-card[data-diff="insano"] .diff-stat{color:var(--d-insano)}
+
+.start-btn{
+  padding:15px 52px;background:rgba(201,168,76,.07);border:1px solid var(--gold);
+  border-radius:14px;color:var(--gold);font-size:12px;letter-spacing:4px;
+  font-family:'Cinzel Decorative',serif;cursor:pointer;transition:all .35s;opacity:.4;pointer-events:none;
+}
+.start-btn.ready{opacity:1;pointer-events:all}
+.start-btn.ready:hover{background:rgba(201,168,76,.16);box-shadow:0 0 40px rgba(201,168,76,.22);transform:translateY(-2px)}
+
+/* ===== HUD ===== */
+.hud{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;
+  padding:14px 18px;margin:18px 0 12px;
+  background:rgba(10,4,22,.85);border:1px solid rgba(201,168,76,.1);
+  border-radius:14px;backdrop-filter:blur(10px)}
+.hud-section{display:flex;flex-direction:column;align-items:center;gap:3px}
+.hud-label{font-size:8px;letter-spacing:2px;text-transform:uppercase;color:rgba(201,168,76,.32)}
+.hud-value{font-size:20px;color:var(--gold);font-family:'Cinzel Decorative',serif;line-height:1}
+.lives-row{display:flex;gap:4px}
+.heart{font-size:17px;transition:all .3s;filter:drop-shadow(0 0 4px rgba(235,87,87,.4))}
+.heart.lost{filter:grayscale(1);opacity:.2}
+.combo-wrap{position:relative;text-align:center}
+.combo-fire{font-size:26px;transition:all .3s;line-height:1}
+.combo-count{
+  position:absolute;top:-7px;right:-9px;
+  background:var(--gold);color:var(--ink);
+  font-size:8px;font-weight:700;border-radius:10px;
+  padding:1px 5px;font-family:'Cinzel Decorative',serif;min-width:16px;text-align:center;
+}
+.combo-count.off{display:none}
+.diff-pill{padding:3px 12px;border-radius:20px;font-family:'Cinzel Decorative',serif;font-size:9px;letter-spacing:1px;border:1px solid}
+.diff-pill.facil{border-color:rgba(76,175,138,.4);color:var(--d-facil);background:rgba(76,175,138,.05)}
+.diff-pill.medio{border-color:rgba(201,168,76,.4);color:var(--d-medio);background:rgba(201,168,76,.05)}
+.diff-pill.dificil{border-color:rgba(155,89,182,.4);color:#c39bd3;background:rgba(155,89,182,.05)}
+.diff-pill.insano{border-color:rgba(231,76,60,.4);color:#f1948a;background:rgba(231,76,60,.05)}
+
+/* TIMER ANEL */
+.timer-ring{width:50px;height:50px;position:relative;flex-shrink:0}
+.timer-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.t-bg{fill:none;stroke:rgba(255,255,255,.05);stroke-width:5}
+.t-fill{fill:none;stroke-width:5;stroke-linecap:round}
+.t-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:300;line-height:1}
+.timer-warn .t-num{animation:flickerNum .35s ease-in-out infinite alternate}
+@keyframes flickerNum{from{opacity:.5}to{opacity:1}}
+
+/* PROGRESSO */
+.prog-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.prog-label{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:rgba(201,168,76,.32)}
+.prog-num{font-size:11px;color:rgba(201,168,76,.5)}
+.prog-track{height:2px;background:rgba(255,255,255,.04);border-radius:2px;margin-bottom:22px;overflow:hidden}
+.prog-fill{height:100%;border-radius:2px;transition:width .8s cubic-bezier(.34,1.56,.64,1)}
+.prog-fill.facil{background:linear-gradient(90deg,#4caf8a,#a8e6cf)}
+.prog-fill.medio{background:linear-gradient(90deg,#7b3fa0,var(--gold))}
+.prog-fill.dificil{background:linear-gradient(90deg,#7b3fa0,#c39bd3,#e74c3c)}
+.prog-fill.insano{background:linear-gradient(90deg,#e74c3c,#c0392b,#ff6b6b)}
+
+/* QUESTÃO */
+.q-wrap{animation:rise .45s cubic-bezier(.34,1.56,.64,1) forwards}
+@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.q-eyebrow{text-align:center;font-size:9px;letter-spacing:4px;text-transform:uppercase;color:rgba(201,168,76,.38);margin-bottom:14px}
+.q-card{
+  background:var(--panel);border:1px solid rgba(201,168,76,.13);
+  border-radius:18px;padding:26px 28px 24px;margin-bottom:22px;
+  position:relative;overflow:hidden;
+}
+.q-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.q-card::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 50% -30%,rgba(201,168,76,.05),transparent 60%)}
+.q-text{font-size:clamp(15px,2.5vw,20px);line-height:1.85;color:var(--parchment);font-style:italic;text-align:center;position:relative;z-index:1}
+
+/* CHOICES */
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+.choice{
+  background:rgba(255,255,255,.022);border:1px solid rgba(201,168,76,.17);
+  border-radius:16px;padding:18px 14px;cursor:pointer;text-align:center;
+  transition:all .28s cubic-bezier(.34,1.56,.64,1);position:relative;overflow:hidden;
+}
+.choice::before{content:'';position:absolute;inset:0;opacity:0;
+  background:radial-gradient(ellipse at 50% 0%,rgba(201,168,76,.09),transparent 70%);transition:opacity .3s}
+.choice:hover:not([disabled])::before{opacity:1}
+.choice:hover:not([disabled]){border-color:rgba(201,168,76,.42);transform:translateY(-4px) scale(1.02);box-shadow:0 14px 36px rgba(0,0,0,.45)}
+.choice:active:not([disabled]){transform:scale(.97)}
+.choice[disabled]{cursor:default}
+/* ring */
+.prob-ring{width:72px;height:72px;margin:0 auto 10px;position:relative;display:flex;align-items:center;justify-content:center}
+.prob-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:rgba(255,255,255,.05);stroke-width:5}
+.ring-fill{fill:none;stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset 1.1s cubic-bezier(.34,1.56,.64,1),stroke .3s}
+.prob-pct{font-size:17px;color:var(--gold);font-weight:300;line-height:1;z-index:1}
+.prob-pct span{font-size:9px;color:rgba(201,168,76,.48)}
+.choice-label{font-size:13px;line-height:1.5;color:rgba(240,230,204,.8);margin-bottom:4px}
+.prob-caption{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:rgba(240,230,204,.28)}
+/* estados */
+.choice.chosen-right{border-color:rgba(111,207,151,.6);background:rgba(111,207,151,.06);box-shadow:0 0 36px rgba(111,207,151,.14);transform:translateY(-4px) scale(1.02)}
+.choice.chosen-right .ring-fill{stroke:var(--correct)}
+.choice.chosen-right .prob-pct{color:var(--correct)}
+.choice.chosen-wrong{border-color:rgba(235,87,87,.45);background:rgba(235,87,87,.05);animation:shake .4s ease}
+.choice.chosen-wrong .ring-fill{stroke:var(--wrong)}
+.choice.chosen-wrong .prob-pct{color:var(--wrong)}
+.choice.reveal-right{border-color:rgba(111,207,151,.22);background:rgba(111,207,151,.025)}
+.choice.reveal-right .ring-fill{stroke:rgba(111,207,151,.45)}
+.choice.reveal-right .prob-pct{color:rgba(111,207,151,.55)}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+
+/* BÔNUS BANNER */
+.bonus-banner{text-align:center;padding:5px 16px;background:rgba(201,168,76,.09);
+  border:1px solid rgba(201,168,76,.22);border-radius:8px;margin-bottom:10px;
+  font-size:11px;color:var(--gold-light);letter-spacing:2px;
+  animation:pop .4s cubic-bezier(.34,1.56,.64,1) forwards}
+@keyframes pop{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+
+/* RESOLUÇÃO */
+.resolution{
+  background:rgba(22,6,45,.55);border:1px solid rgba(123,63,160,.26);
+  border-radius:16px;padding:20px 24px;margin-bottom:18px;
+  animation:rise .4s ease forwards;backdrop-filter:blur(8px)}
+.res-header{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.res-badge{font-family:'Cinzel Decorative',serif;font-size:9px;letter-spacing:1.5px;padding:4px 13px;border-radius:20px}
+.res-badge.right{background:rgba(111,207,151,.08);border:1px solid rgba(111,207,151,.38);color:var(--correct)}
+.res-badge.wrong{background:rgba(235,87,87,.08);border:1px solid rgba(235,87,87,.32);color:var(--wrong)}
+.res-answer{font-size:13px;color:rgba(240,230,204,.5)}
+.res-answer strong{color:var(--gold-light);font-weight:400}
+.res-pts{font-size:11px;color:var(--gold);margin-left:auto;letter-spacing:1px}
+.res-divider{height:1px;background:rgba(201,168,76,.07);margin:10px 0}
+.res-title{font-family:'Cinzel Decorative',serif;font-size:9px;letter-spacing:2px;color:rgba(201,168,76,.38);margin-bottom:9px}
+.res-steps{display:flex;flex-direction:column;gap:7px}
+.res-step{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.7;color:rgba(240,230,204,.72)}
+.step-glyph{color:var(--gold);font-size:15px;line-height:1.5;flex-shrink:0}
+.res-formula{margin-top:10px;text-align:center;background:rgba(201,168,76,.05);border:1px solid rgba(201,168,76,.1);
+  border-radius:8px;padding:9px 12px;font-size:13px;color:var(--gold-light);font-style:italic}
+
+/* NEXT BTN */
+.next-btn{width:100%;padding:15px;background:rgba(201,168,76,.06);border:1px solid var(--gold);
+  border-radius:14px;color:var(--gold);font-size:11px;letter-spacing:4px;
+  font-family:'Cinzel Decorative',serif;cursor:pointer;transition:all .3s}
+.next-btn:hover{background:rgba(201,168,76,.15);box-shadow:0 0 36px rgba(201,168,76,.18);transform:translateY(-2px)}
+
+/* GAME OVER */
+.gameover,.final{text-align:center;padding:44px 10px;animation:rise .5s ease forwards}
+.go-skull{font-size:60px;margin-bottom:10px;filter:drop-shadow(0 0 20px rgba(235,87,87,.5));animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.go-title{font-family:'Cinzel Decorative',serif;font-size:clamp(18px,3.8vw,30px);color:var(--wrong);margin-bottom:7px;text-shadow:0 0 40px rgba(235,87,87,.4)}
+.go-msg{font-size:14px;font-style:italic;color:rgba(240,230,204,.38);margin-bottom:26px}
+.go-score{font-family:'Cinzel Decorative',serif;font-size:46px;color:var(--gold);text-shadow:0 0 28px rgba(201,168,76,.38);margin-bottom:3px}
+.go-score-label{font-size:9px;letter-spacing:3px;color:rgba(201,168,76,.38);text-transform:uppercase;margin-bottom:26px}
+.hist-row{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-bottom:26px}
+.h-dot{width:25px;height:25px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px}
+.h-dot.ok{background:rgba(111,207,151,.07);border:1px solid rgba(111,207,151,.32)}
+.h-dot.no{background:rgba(235,87,87,.06);border:1px solid rgba(235,87,87,.26)}
+.final-glyph{font-size:54px;margin-bottom:8px;filter:drop-shadow(0 0 20px rgba(201,168,76,.55));animation:pulse 2.5s ease-in-out infinite}
+.final-title{font-family:'Cinzel Decorative',serif;font-size:clamp(17px,3.3vw,26px);color:var(--gold);text-shadow:0 0 36px rgba(201,168,76,.38);margin-bottom:5px}
+.final-verdict{font-size:13px;font-style:italic;color:rgba(240,230,204,.37);margin-bottom:28px}
+.final-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:520px;margin:0 auto 22px}
+.f-box{background:rgba(201,168,76,.03);border:1px solid rgba(201,168,76,.12);border-radius:12px;padding:13px 8px}
+.f-box-lbl{font-size:8px;letter-spacing:1px;text-transform:uppercase;color:rgba(240,230,204,.3);margin-bottom:4px}
+.f-box-val{font-size:22px;color:var(--gold);font-weight:300}
+.final-msg{max-width:430px;margin:0 auto 24px;font-size:13px;line-height:1.85;font-style:italic;color:rgba(240,230,204,.48);
+  background:rgba(28,8,55,.35);border:1px solid rgba(123,63,160,.16);border-radius:10px;padding:13px 18px}
+.restart-btn{padding:13px 44px;background:rgba(201,168,76,.06);border:1px solid var(--gold);
+  border-radius:14px;color:var(--gold);font-size:11px;letter-spacing:4px;
+  font-family:'Cinzel Decorative',serif;cursor:pointer;transition:all .3s}
+.restart-btn:hover{background:rgba(201,168,76,.16);box-shadow:0 0 36px rgba(201,168,76,.2);transform:translateY(-2px)}
+@media(max-width:500px){
+  .choices{grid-template-columns:1fr}
+  .final-grid{grid-template-columns:1fr 1fr}
+  .diff-grid{grid-template-columns:1fr 1fr}
+  .hud{justify-content:center}
+}
+</style>
+</head>
+<body>
+<div id="cosmos"></div>
+<div id="flash"></div>
+<div id="wrap">
+  <div class="hd">
+    <div class="hd-title">✦ Oráculo das Sombras ✦</div>
+    <div class="hd-sub">Arte da Probabilidade · Desafio do Destino</div>
+    <div class="hd-line"></div>
+  </div>
+  <div id="root"></div>
+</div>
+<script>
+/* ── COSMOS ── */
+const cosmos=document.getElementById('cosmos');
+for(let i=0;i<130;i++){const s=document.createElement('div');s.className='star';const sz=Math.random()*2.8+.3;s.style.cssText=`width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${Math.random()*100}%;--d:${2+Math.random()*6}s;--dl:${Math.random()*7}s;--lo:${.05+Math.random()*.18}`;cosmos.appendChild(s)}
+const nc=['#7b3fa0','#1a3fa0','#a03f5a'];for(let i=0;i<3;i++){const n=document.createElement('div');n.className='nebula';const sz=180+Math.random()*280;n.style.cssText=`width:${sz}px;height:${sz}px;background:${nc[i]};left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${i*4}s;animation-duration:${16+i*5}s`;cosmos.appendChild(n)}
+const RS='ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';for(let i=0;i<16;i++){const r=document.createElement('div');r.className='rune';r.textContent=RS[Math.floor(Math.random()*RS.length)];r.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;--rd:${6+Math.random()*10}s;--rdl:${Math.random()*8}s;font-size:${12+Math.random()*18}px`;cosmos.appendChild(r)}
+
+/* ── BANCO DE PERGUNTAS ── */
+/* FÁCIL — conceitos básicos, números intuitivos, pouca matemática */
+const Q_FACIL = [
+  {text:"Você lança uma moeda. O que é mais provável?",a:"Sair cara",b:"Sair coroa",probA:50,probB:50,correct:"a",steps:["Cara: 1 resultado em 2 possíveis → P = 1/2 = 50%.","Coroa: 1 resultado em 2 possíveis → P = 1/2 = 50%.","São igualmente prováveis — a opção A foi marcada como correta."],formula:"P(cara) = P(coroa) = 1/2 = 50%"},
+  {text:"Uma sacola tem 8 bolas azuis e 2 bolas vermelhas. Qual cor você vai tirar com mais chance?",a:"Azul",b:"Vermelha",probA:80,probB:20,correct:"a",steps:["Total: 10 bolas.","P(azul) = 8/10 = 80%.","P(vermelha) = 2/10 = 20%."],formula:"P(azul) = 8/10 = 80%"},
+  {text:"Numa caixa há 3 bombons de morango e 1 de menta. Qual sabor você provavelmente vai pegar?",a:"Morango",b:"Menta",probA:75,probB:25,correct:"a",steps:["Total: 4 bombons.","P(morango) = 3/4 = 75%.","P(menta) = 1/4 = 25%."],formula:"P(morango) = 3/4 = 75%"},
+  {text:"Você rola um dado de 6 faces. Qual resultado é mais provável?",a:"Sair o número 6",b:"Sair qualquer número de 1 a 5",probA:17,probB:83,correct:"b",steps:["P(número 6) = 1/6 ≈ 17%.","P(1 a 5) = 5/6 ≈ 83%."],formula:"P(1 a 5) = 5/6 ≈ 83%"},
+  {text:"Tem 5 meninos e 5 meninas na sala. Escolhendo 1 aluno ao acaso, o que é mais provável?",a:"Escolher um menino",b:"Escolher uma menina",probA:50,probB:50,correct:"a",steps:["Total: 10 alunos.","P(menino) = 5/10 = 50%.","P(menina) = 5/10 = 50%.","São iguais — a opção A foi marcada como correta."],formula:"P(menino) = P(menina) = 50%"},
+  {text:"Está previsto 10% de chance de chuva amanhã. O que é mais provável?",a:"Chover amanhã",b:"Não chover amanhã",probA:10,probB:90,correct:"b",steps:["P(chover) = 10%.","P(não chover) = 1 − 0,10 = 90%."],formula:"P(não chover) = 90%"},
+  {text:"Numa urna com 6 bolas: 4 brancas e 2 pretas. Qual é mais provável?",a:"Bola branca",b:"Bola preta",probA:67,probB:33,correct:"a",steps:["Total: 6 bolas.","P(branca) = 4/6 ≈ 67%.","P(preta) = 2/6 ≈ 33%."],formula:"P(branca) = 4/6 ≈ 67%"},
+  {text:"Você compra 1 rifa de 100 números. Qual afirmação é verdadeira?",a:"Tem 1% de chance de ganhar",b:"Tem 50% de chance de ganhar",probA:1,probB:50,correct:"a",steps:["P(ganhar) = 1/100 = 1%.","Não é 50%, pois há 100 rifas, não 2."],formula:"P(ganhar) = 1/100 = 1%"},
+  {text:"Há 9 laranjas e 1 limão numa fruteira. Pegando 1 fruta sem olhar, o que acontece?",a:"Pega laranja com mais chance",b:"Pega limão com mais chance",probA:90,probB:10,correct:"a",steps:["P(laranja) = 9/10 = 90%.","P(limão) = 1/10 = 10%."],formula:"P(laranja) = 9/10 = 90%"},
+  {text:"Um baralho tem 52 cartas: 13 de cada naipe. Você retira 1 carta. O que é mais provável?",a:"Ser de copas",b:"Ser de espadas",probA:25,probB:25,correct:"a",steps:["Copas: 13 cartas em 52 → P = 25%.","Espadas: 13 cartas em 52 → P = 25%.","São iguais — copas foi marcada como correta."],formula:"P(copas) = P(espadas) = 13/52 = 25%"},
+  {text:"Numa turma de 20 alunos, 15 já têm celular. Escolhendo 1 aluno ao acaso:",a:"É mais provável ter celular",b:"É mais provável não ter celular",probA:75,probB:25,correct:"a",steps:["P(tem celular) = 15/20 = 75%.","P(não tem) = 5/20 = 25%."],formula:"P(tem celular) = 15/20 = 75%"},
+  {text:"Você lança uma moeda. Qual evento é impossível?",a:"Sair cara OU coroa",b:"Sair cara E coroa ao mesmo tempo",probA:0,probB:100,correct:"b",steps:["Uma moeda mostra apenas um lado por lançamento.","'Cara E coroa ao mesmo tempo' é impossível (probabilidade 0).","'Cara OU coroa' é certo (probabilidade 100%)."],formula:"P(cara E coroa) = 0"},
+  {text:"Tem 1 bola amarela e 99 bolas brancas numa caixa. Retirando 1:",a:"Bola branca é quase certa",b:"Bola amarela é quase certa",probA:99,probB:1,correct:"a",steps:["P(branca) = 99/100 = 99%.","P(amarela) = 1/100 = 1%."],formula:"P(branca) = 99%"},
+  {text:"Numa sala de 10 pessoas, 7 gostam de pizza. Escolhendo 1 ao acaso:",a:"A pessoa provavelmente gosta de pizza",b:"A pessoa provavelmente não gosta de pizza",probA:70,probB:30,correct:"a",steps:["P(gosta de pizza) = 7/10 = 70%.","P(não gosta) = 3/10 = 30%."],formula:"P(gosta) = 7/10 = 70%"},
+  {text:"Você lança um dado. Qual evento é CERTO (probabilidade 100%)?",a:"Sair um número de 1 a 6",b:"Sair o número 7",probA:100,probB:0,correct:"a",steps:["Um dado padrão tem faces 1,2,3,4,5,6.","P(1 a 6) = 6/6 = 100% — evento certo.","P(número 7) = 0/6 = 0% — evento impossível."],formula:"P(1 a 6) = 6/6 = 100%"},
+  {text:"Há 5 camisas vermelhas e 5 azuis num armário. Pegando 1 sem ver:",a:"Camisa vermelha e azul têm mesma chance",b:"Camisa vermelha tem mais chance",probA:50,probB:50,correct:"a",steps:["P(vermelha) = 5/10 = 50%.","P(azul) = 5/10 = 50%.","São iguais!"],formula:"P(vermelha) = P(azul) = 50%"},
+  {text:"Num grupo de 100 pessoas, 80 são adultos e 20 são crianças. Escolhendo 1:",a:"É mais provável ser adulto",b:"É mais provável ser criança",probA:80,probB:20,correct:"a",steps:["P(adulto) = 80/100 = 80%.","P(criança) = 20/100 = 20%."],formula:"P(adulto) = 80%"},
+  {text:"Uma sacola tem 10 bolinhas numeradas de 1 a 10. O que é mais provável?",a:"Retirar um número par",b:"Retirar o número 1",probA:50,probB:10,correct:"a",steps:["Pares em 1-10: {2,4,6,8,10} → 5 números → P = 5/10 = 50%.","P(número 1) = 1/10 = 10%."],formula:"P(par) = 5/10 = 50%  >  P(1) = 10%"},
+  {text:"Você está num grupo de 4 amigos e fazem sorteio para ver quem paga o sorvete. Qual é sua chance de pagar?",a:"25%",b:"75%",probA:25,probB:75,correct:"a",steps:["São 4 pessoas e o sorteio é igual para todos.","P(você pagar) = 1/4 = 25%."],formula:"P(pagar) = 1/4 = 25%"},
+  {text:"Numa caixa com 2 presentes: 1 bom e 1 ruim. Você escolhe 1 sem saber. Qual a chance de pegar o bom?",a:"50%",b:"100%",probA:50,probB:100,correct:"a",steps:["2 presentes, 1 bom → P = 1/2 = 50%.","Não é certo, você pode pegar qualquer um."],formula:"P(bom) = 1/2 = 50%"},
+  {text:"Numa classe, 12 alunos têm irmãos e 8 não têm. Escolhendo 1 aluno ao acaso:",a:"Provavelmente tem irmãos",b:"Provavelmente não tem irmãos",probA:60,probB:40,correct:"a",steps:["P(tem irmãos) = 12/20 = 60%.","P(não tem) = 8/20 = 40%."],formula:"P(tem irmãos) = 12/20 = 60%"},
+];
+
+/* MÉDIO — cálculos com fórmulas básicas, probabilidade condicional simples, combinatória leve */
+const Q_MEDIO = [
+  {text:"Dois dados são lançados. Qual soma é mais provável de ocorrer?",a:"Soma = 7",b:"Soma = 12",probA:17,probB:3,correct:"a",steps:["Total de resultados: 6×6 = 36.","Soma 7: (1,6),(2,5),(3,4),(4,3),(5,2),(6,1) → 6 casos → P = 6/36 ≈ 17%.","Soma 12: só (6,6) → 1 caso → P = 1/36 ≈ 3%."],formula:"P(soma=7) = 6/36 ≈ 17%  >>  P(soma=12) = 1/36 ≈ 3%"},
+  {text:"Uma moeda honesta é lançada 3 vezes. O que é mais provável?",a:"Sair exatamente 3 caras",b:"Sair exatamente 2 caras",probA:12,probB:37,correct:"b",steps:["P(3 caras) = (1/2)³ = 1/8 ≈ 12,5%.","P(2 caras) = C(3,2) × (1/2)³ = 3/8 ≈ 37,5%."],formula:"P(2 caras) = C(3,2)/8 = 37,5%  >  P(3 caras) = 12,5%"},
+  {text:"Dois eventos independentes têm P(A)=0,6 e P(B)=0,5. O que é mais provável?",a:"A e B ocorrerem juntos",b:"Pelo menos um deles ocorrer",probA:30,probB:80,correct:"b",steps:["P(A ∩ B) = 0,6 × 0,5 = 0,30 = 30% (independência).","P(A ∪ B) = 0,6 + 0,5 − 0,3 = 0,80 = 80%."],formula:"P(A∪B) = 80%  >  P(A∩B) = 30%"},
+  {text:"Uma urna tem 5 bolas: 1 preta e 4 brancas. Retirando 1, o que é mais provável?",a:"Sair preta",b:"Sair branca",probA:20,probB:80,correct:"b",steps:["P(preta) = 1/5 = 20%.","P(branca) = 4/5 = 80%."],formula:"P(branca) = 4/5 = 80%"},
+  {text:"Um número inteiro é sorteado de 1 a 10. O que é mais provável?",a:"Ser número primo",b:"Ser número ímpar",probA:40,probB:50,correct:"b",steps:["Primos em 1-10: {2,3,5,7} → P = 4/10 = 40%.","Ímpares em 1-10: {1,3,5,7,9} → P = 5/10 = 50%."],formula:"P(ímpar) = 50%  >  P(primo) = 40%"},
+  {text:"Num baralho de 52 cartas, qual retirada é mais provável?",a:"Retirar uma carta de copas",b:"Retirar um ás",probA:25,probB:8,correct:"a",steps:["Cartas de copas: 13 → P = 13/52 = 25%.","Ases: 4 → P = 4/52 ≈ 7,7%."],formula:"P(copas) = 25%  >  P(ás) ≈ 7,7%"},
+  {text:"60% gostam de café e 40% de chá, com 20% gostando dos dois. O que é mais provável?",a:"Gostar de café ou chá",b:"Não gostar de nenhum",probA:80,probB:20,correct:"a",steps:["P(café ∪ chá) = 0,6 + 0,4 − 0,2 = 0,8 = 80%.","P(nenhum) = 1 − 0,8 = 20%."],formula:"P(café ∪ chá) = 80%  >  P(nenhum) = 20%"},
+  {text:"Lançando um dado, qual evento é mais provável?",a:"Sair múltiplo de 3",b:"Sair número ímpar",probA:33,probB:50,correct:"b",steps:["Múltiplos de 3: {3,6} → P = 2/6 ≈ 33%.","Ímpares: {1,3,5} → P = 3/6 = 50%."],formula:"P(ímpar) = 3/6 = 50%  >  P(múltiplo de 3) = 2/6 ≈ 33%"},
+  {text:"Dois dados são lançados. O que é mais provável?",a:"Os dois saírem com mesmo valor",b:"Os dois saírem com valores diferentes",probA:17,probB:83,correct:"b",steps:["Pares iguais: (1,1),(2,2),(3,3),(4,4),(5,5),(6,6) → 6/36 ≈ 17%.","Pares diferentes: 30/36 ≈ 83%."],formula:"P(diferentes) = 30/36 ≈ 83%"},
+  {text:"Um atleta acerta 2/3 dos arremessos. Em 2 tentativas, o que é mais provável?",a:"Acertar os dois",b:"Acertar pelo menos um",probA:44,probB:89,correct:"b",steps:["P(2 acertos) = (2/3)² = 4/9 ≈ 44%.","P(≥1 acerto) = 1 − (1/3)² = 8/9 ≈ 89%."],formula:"P(≥1 acerto) = 8/9 ≈ 89%  >  P(2) = 44%"},
+  {text:"Numa sala de 30 alunos, 18 gostam de matemática e 15 gostam de história. 7 gostam dos dois. O que é mais provável?",a:"Gostar de pelo menos uma matéria",b:"Não gostar de nenhuma",probA:87,probB:13,correct:"a",steps:["P(mat ∪ hist) = 18/30 + 15/30 − 7/30 = 26/30 ≈ 87%.","P(nenhuma) = 4/30 ≈ 13%."],formula:"P(mat ∪ hist) = 26/30 ≈ 87%"},
+  {text:"Lançando 4 moedas, qual resultado é mais provável?",a:"Sair exatamente 4 caras",b:"Sair exatamente 2 caras e 2 coroas",probA:6,probB:37,correct:"b",steps:["P(4 caras) = 1/16 ≈ 6%.","P(2 caras, 2 coroas) = C(4,2)/16 = 6/16 ≈ 37,5%."],formula:"P(2C2K) ≈ 37,5%  >>  P(4 caras) ≈ 6%"},
+  {text:"Num sorteio com 1 em 5 pessoas igualmente, o que é mais provável?",a:"Uma pessoa específica ganhar",b:"Uma das outras 4 ganhar",probA:20,probB:80,correct:"b",steps:["P(específica) = 1/5 = 20%.","P(outra qualquer) = 4/5 = 80%."],formula:"P(outra) = 4/5 = 80%"},
+  {text:"Uma urna tem 7 bolas vermelhas e 3 azuis. Retiram-se 2 bolas COM reposição. O que é mais provável?",a:"Ambas serem vermelhas",b:"Pelo menos uma ser vermelha",probA:49,probB:91,correct:"b",steps:["P(2 vermelhas) = 0,7 × 0,7 = 0,49 = 49%.","P(≥1 vermelha) = 1 − P(nenhuma) = 1 − 0,3² = 1 − 0,09 = 0,91 = 91%."],formula:"P(≥1 verm.) = 91%  >  P(2 verm.) = 49%"},
+  {text:"De 100 produtos, 5 são defeituosos. Retirando 1, o que é mais provável?",a:"Ser defeituoso",b:"Ser perfeito",probA:5,probB:95,correct:"b",steps:["P(defeituoso) = 5/100 = 5%.","P(perfeito) = 95/100 = 95%."],formula:"P(perfeito) = 95%  >>  P(defeituoso) = 5%"},
+  {text:"Retirando 1 carta de um baralho, qual evento é mais provável?",a:"Ser figura (J, Q ou K)",b:"Ser um número de 2 a 6",probA:23,probB:38,correct:"b",steps:["Figuras: 3 por naipe × 4 = 12 → P = 12/52 ≈ 23%.","Números 2,3,4,5,6: 5 por naipe × 4 = 20 → P = 20/52 ≈ 38%."],formula:"P(2 a 6) = 20/52 ≈ 38%  >  P(figura) = 23%"},
+  {text:"Uma moeda é lançada 5 vezes. O que é mais provável?",a:"Sair cara nas 5 vezes",b:"Sair pelo menos 1 coroa",probA:3,probB:97,correct:"b",steps:["P(5 caras) = (1/2)⁵ = 1/32 ≈ 3%.","P(≥1 coroa) = 1 − 1/32 = 31/32 ≈ 97%."],formula:"P(≥1 coroa) = 97%  >>  P(5 caras) = 3%"},
+  {text:"Lançando um dado, qual é mais provável?",a:"Número maior que 4",b:"Número menor ou igual a 4",probA:33,probB:67,correct:"b",steps:["{5,6}: P = 2/6 ≈ 33%.","{1,2,3,4}: P = 4/6 ≈ 67%."],formula:"P(≤4) = 4/6 ≈ 67%"},
+  {text:"Numa caixa com 4 peças boas e 1 defeituosa, retirando 2 SEM reposição:",a:"As 2 serem boas",b:"Pelo menos 1 ser defeituosa",probA:60,probB:40,correct:"a",steps:["Total de pares: C(5,2) = 10.","2 boas: C(4,2) = 6 → P = 6/10 = 60%.","P(≥1 defeituosa) = 1 − 0,6 = 40%."],formula:"P(2 boas) = 6/10 = 60%"},
+  {text:"30% têm carro, 20% têm moto, 10% têm os dois. O que é mais provável?",a:"Ter carro ou moto",b:"Ter apenas um dos dois",probA:40,probB:30,correct:"a",steps:["P(carro ∪ moto) = 0,3 + 0,2 − 0,1 = 0,4 = 40%.","P(só um) = 0,2 + 0,1 = 0,3 = 30%."],formula:"P(carro ∪ moto) = 40%  >  P(só um) = 30%"},
+  {text:"Num inteiro sorteado de 1 a 20, o que é mais provável?",a:"Ser divisível por 4",b:"Ser divisível por 3 ou 5",probA:25,probB:45,correct:"b",steps:["Div. por 4: {4,8,12,16,20} → 5 → P = 25%.","Div. por 3 ou 5: inclusão-exclusão = 6+4−1 = 9 → P = 45%."],formula:"P(div.3 ou 5) = 45%  >  P(div.4) = 25%"},
+];
+
+/* DIFÍCIL — probabilidade condicional, Bayes, combinatória avançada, paradoxos */
+const Q_DIFICIL = [
+  {text:"P(A)=0,7 e P(B|A)=0,6. O que é maior?",a:"P(A)",b:"P(A e B juntos)",probA:70,probB:42,correct:"a",steps:["P(A) = 0,70 = 70%.","P(A ∩ B) = P(B|A) × P(A) = 0,6 × 0,7 = 0,42 = 42%."],formula:"P(A) = 70%  >  P(A∩B) = 42%"},
+  {text:"P(A|B) = 0,5 e P(B) = 0,4. O que é mais provável?",a:"Ocorrer B",b:"Ocorrer A e B juntos",probA:40,probB:20,correct:"a",steps:["P(B) = 0,40.","P(A ∩ B) = P(A|B) × P(B) = 0,5 × 0,4 = 0,20."],formula:"P(B) = 40%  >  P(A∩B) = 20%"},
+  {text:"P(A)=1/3 e P(B)=1/4, mutuamente exclusivos. O que é mais provável?",a:"Ocorrer A",b:"Ocorrer A ou B",probA:33,probB:58,correct:"b",steps:["P(A) = 1/3 ≈ 33%.","P(A ∪ B) = 1/3 + 1/4 = 7/12 ≈ 58% (mutuamente exclusivos)."],formula:"P(A∪B) = 7/12 ≈ 58%  >  P(A) ≈ 33%"},
+  {text:"Uma doença afeta 1% da população. O teste tem 95% de acerto. Testou positivo. Qual é mais provável?",a:"Você tem a doença",b:"O resultado é falso positivo",probA:16,probB:84,correct:"b",steps:["Teorema de Bayes: P(doença|+) = (0,95×0,01) / (0,95×0,01 + 0,05×0,99).","= 0,0095 / (0,0095+0,0495) = 0,0095/0,059 ≈ 16%.","Portanto, P(falso positivo) ≈ 84%."],formula:"P(doença|+) ≈ 16% — Paradoxo de Bayes!"},
+  {text:"Numa sala de 23 pessoas, qual é mais provável sobre os aniversários?",a:"Pelo menos 2 fazerem aniversário no mesmo dia",b:"Todos fazerem aniversário em dias diferentes",probA:50,probB:50,correct:"a",steps:["P(todos diferentes) = 365/365 × 364/365 × ... × 343/365 ≈ 49,3%.","P(ao menos 1 coincidência) ≈ 50,7%.","Com 23 pessoas já é quase 50/50 — o paradoxo do aniversário!"],formula:"P(coincidência) ≈ 50,7%  com 23 pessoas"},
+  {text:"Há 3 portas: atrás de 1 há um carro, nas outras 2 há cabras. Você escolhe a porta 1. O apresentador abre a porta 3 (cabra). O que é mais provável agora?",a:"Mudar para a porta 2",b:"Ficar na porta 1",probA:67,probB:33,correct:"a",steps:["Ao escolher, P(carro na 1) = 1/3, P(carro nas outras) = 2/3.","O apresentador sempre abre uma com cabra.","Trocar de porta te dá P = 2/3 ≈ 67%. Ficar tem P = 1/3 ≈ 33%."],formula:"P(ganhar trocando) = 2/3 ≈ 67% — Problema de Monty Hall!"},
+  {text:"Retirando 2 cartas SEM reposição de um baralho, o que é mais provável?",a:"As duas serem de naipes diferentes",b:"As duas serem do mesmo naipe",probA:76,probB:24,correct:"a",steps:["P(mesmo naipe): 1ª carta = qualquer, 2ª deve ser do mesmo naipe → 12/51 ≈ 23,5%.","P(naipes diferentes) = 1 − 12/51 = 39/51 ≈ 76,5%."],formula:"P(naipes diferentes) = 39/51 ≈ 76,5%"},
+  {text:"Em um grupo de 10 pessoas, quantas apertos de mão são possíveis no total?",a:"45 apertos (C(10,2))",b:"100 apertos (10×10)",probA:45,probB:100,correct:"a",steps:["Cada par de pessoas se cumprimenta 1 vez.","C(10,2) = 10!/(2!×8!) = 45 apertos de mão.","10×10 = 100 contaria cada pessoa cumprimentando a si mesma e contaria cada aperto 2 vezes."],formula:"C(10,2) = 45 apertos"},
+  {text:"Dois eventos têm P(A)=0,4 e P(B)=0,3. Se são INDEPENDENTES, qual é P(A ∩ B)?",a:"0,12 (12%)",b:"0,70 (70%)",probA:12,probB:70,correct:"a",steps:["Para eventos independentes: P(A ∩ B) = P(A) × P(B).","P(A ∩ B) = 0,4 × 0,3 = 0,12 = 12%."],formula:"P(A∩B) = P(A)×P(B) = 0,12"},
+  {text:"Uma urna tem 3 vermelhas e 2 azuis. Retira-se 1 e NÃO se repõe, depois retira-se outra. Qual a P(2ª seja azul | 1ª foi vermelha)?",a:"2/4 = 50%",b:"2/5 = 40%",probA:50,probB:40,correct:"a",steps:["Após retirar 1 vermelha, restam 4 bolas: 2 vermelhas e 2 azuis.","P(2ª azul | 1ª vermelha) = 2/4 = 50%."],formula:"P(azul|vermelha antes) = 2/4 = 50%"},
+  {text:"Lançando 3 dados, qual é a probabilidade de obter soma 3 (a menor possível)?",a:"1/216 ≈ 0,5%",b:"1/18 ≈ 6%",probA:1,probB:6,correct:"a",steps:["Soma 3 só ocorre com (1,1,1): apenas 1 resultado.","Total de resultados: 6³ = 216.","P(soma=3) = 1/216 ≈ 0,46%."],formula:"P(soma=3) = 1/216 ≈ 0,5%"},
+  {text:"Num grupo de 5 pessoas, de quantas formas podemos escolher um presidente e um vice?",a:"20 formas (permutação)",b:"10 formas (combinação)",probA:20,probB:10,correct:"a",steps:["Ordem importa (presidente ≠ vice): use permutação.","P(5,2) = 5 × 4 = 20 formas.","C(5,2) = 10 seria se os cargos fossem idênticos."],formula:"P(5,2) = 5!/(5-2)! = 20"},
+  {text:"P(chover) = 0,3, P(vento) = 0,4, P(chover E vento) = 0,15. O que é mais provável?",a:"Chover ou ventar",b:"Nem chover nem ventar",probA:55,probB:45,correct:"a",steps:["P(chuva ∪ vento) = 0,3 + 0,4 − 0,15 = 0,55 = 55%.","P(nenhum) = 1 − 0,55 = 0,45 = 45%."],formula:"P(chuva ∪ vento) = 55%  >  P(nenhum) = 45%"},
+  {text:"Um dado é lançado 2 vezes. Qual é P(soma > 9)?",a:"6/36 ≈ 17%",b:"3/36 ≈ 8%",probA:17,probB:8,correct:"a",steps:["Soma > 9: soma ∈ {10,11,12}.","Soma 10: (4,6),(5,5),(6,4) → 3 casos.","Soma 11: (5,6),(6,5) → 2 casos. Soma 12: (6,6) → 1 caso.","Total: 6 casos em 36 → P = 6/36 ≈ 16,7%."],formula:"P(soma>9) = 6/36 ≈ 16,7%"},
+  {text:"Qual é a probabilidade de tirar pelo menos 1 seis ao lançar 3 dados?",a:"91/216 ≈ 42%",b:"1/216 ≈ 0,5%",probA:42,probB:1,correct:"a",steps:["P(nenhum seis) = (5/6)³ = 125/216.","P(ao menos 1 seis) = 1 − 125/216 = 91/216 ≈ 42,1%."],formula:"P(≥1 seis) = 1 − (5/6)³ ≈ 42,1%"},
+  {text:"Dos 52 alunos de uma escola, 30 praticam esporte, 20 tocam instrumento e 8 fazem os dois. Qual a probabilidade de escolher alguém que não faz nenhuma das duas?",a:"10/52 ≈ 19%",b:"42/52 ≈ 81%",probA:19,probB:81,correct:"a",steps:["P(esporte ∪ instrumento) = 30/52 + 20/52 − 8/52 = 42/52.","P(nenhum) = 1 − 42/52 = 10/52 ≈ 19%."],formula:"P(nenhum) = 10/52 ≈ 19%"},
+  {text:"Quantas senhas de 3 dígitos distintos (0-9) existem se o primeiro dígito não pode ser 0?",a:"648 senhas",b:"504 senhas",probA:64,probB:50,correct:"a",steps:["1º dígito: 9 opções (1-9, não 0).","2º dígito: 9 opções (0-9 menos o 1º).","3º dígito: 8 opções.","Total = 9 × 9 × 8 = 648 senhas."],formula:"9 × 9 × 8 = 648 senhas"},
+  {text:"Dois eventos têm P(A)=0,5 e P(B|A)=0,4 e P(B|Aᶜ)=0,2. Qual é P(B)?",a:"P(B) = 0,30",b:"P(B) = 0,40",probA:30,probB:40,correct:"a",steps:["Lei da probabilidade total: P(B) = P(B|A)P(A) + P(B|Aᶜ)P(Aᶜ).","= 0,4×0,5 + 0,2×0,5 = 0,20 + 0,10 = 0,30."],formula:"P(B) = P(B|A)P(A) + P(B|Aᶜ)P(Aᶜ) = 0,30"},
+  {text:"Em um baralho, qual é P(rei | carta de copas)?",a:"1/13 ≈ 7,7%",b:"1/4 = 25%",probA:8,probB:25,correct:"a",steps:["Dado que é de copas, há 13 cartas de copas.","Apenas 1 é rei de copas.","P(rei | copas) = 1/13 ≈ 7,7%."],formula:"P(rei|copas) = 1/13 ≈ 7,7%"},
+  {text:"De 8 candidatos (5 homens, 3 mulheres), sorteia-se 2 para uma comissão. Qual é P(ao menos 1 mulher)?",a:"P ≈ 54%",b:"P ≈ 18%",probA:54,probB:18,correct:"a",steps:["Total de pares: C(8,2) = 28.","Pares só com homens: C(5,2) = 10.","P(ao menos 1 mulher) = 1 − 10/28 = 18/28 ≈ 64%."],formula:"P(≥1 mulher) = 1 − C(5,2)/C(8,2) ≈ 64%"},
+  {text:"Uma variável aleatória X tem P(X=0)=0,2, P(X=1)=0,5, P(X=2)=0,3. Qual é E[X]?",a:"E[X] = 1,1",b:"E[X] = 1,5",probA:73,probB:27,correct:"a",steps:["E[X] = 0×0,2 + 1×0,5 + 2×0,3.","= 0 + 0,5 + 0,6 = 1,1."],formula:"E[X] = Σ xᵢ·P(xᵢ) = 1,1"},
+];
+
+/* INSANO — Bayes avançado, distribuições, combinatória complexa, paradoxos profundos */
+const Q_INSANO = [
+  {text:"Num teste para uma doença rara (prevalência 0,1%), sensibilidade 99% e especificidade 99%. Dado resultado positivo, qual é a probabilidade de realmente ter a doença?",a:"≈ 9%",b:"≈ 99%",probA:9,probB:99,correct:"a",steps:["P(D) = 0,001; P(+|D) = 0,99; P(+|Dᶜ) = 0,01.","P(+) = 0,99×0,001 + 0,01×0,999 = 0,000990+0,009990 = 0,01098.","P(D|+) = 0,000990/0,01098 ≈ 9,0%.","Esse é o paradoxo da taxa base de Bayes!"],formula:"P(D|+) = P(+|D)·P(D)/P(+) ≈ 9%"},
+  {text:"Em uma distribuição binomial com n=10 e p=0,5, qual evento é mais provável?",a:"X = 5 exatamente",b:"X ≥ 6",probA:25,probB:38,correct:"b",steps:["P(X=5) = C(10,5)×(0,5)^10 = 252/1024 ≈ 24,6%.","P(X≥6) = P(6)+P(7)+P(8)+P(9)+P(10) = (210+120+45+10+1)/1024 = 386/1024 ≈ 37,7%."],formula:"P(X≥6) ≈ 37,7%  >  P(X=5) ≈ 24,6%"},
+  {text:"Qual é P(X ≥ 1) para uma Poisson com λ = 0,5?",a:"≈ 39%",b:"≈ 61%",probA:39,probB:61,correct:"b",steps:["P(X=0) = e^(-0,5) × 0,5^0 / 0! = e^(-0,5) ≈ 0,6065.","P(X≥1) = 1 − P(X=0) = 1 − 0,6065 ≈ 0,3935 ≈ 39%.","Atenção: P(X≥1) ≈ 39%, não 61% — a opção B está errada."],formula:"P(X≥1) = 1 − e^(-λ) ≈ 39%"},
+  {text:"A função de distribuição acumulada F(x) de uma variável contínua. Qual é P(a < X < b)?",a:"F(b) − F(a)",b:"f(b) − f(a)",probA:100,probB:0,correct:"a",steps:["Para variáveis contínuas, P(a<X<b) = ∫[a,b] f(x)dx.","Isso equivale à CDF: F(b) − F(a).","f(b) − f(a) seria diferença de densidades, não probabilidade."],formula:"P(a<X<b) = F(b) − F(a)"},
+  {text:"X ~ Normal(μ=0, σ=1). Qual é mais provável?",a:"P(−1 < X < 1) ≈ 68%",b:"P(X > 2) ≈ 16%",probA:68,probB:16,correct:"a",steps:["Regra 68-95-99,7%: P(−1σ < X < 1σ) ≈ 68%.","P(X > 2σ) ≈ P(X > 1σ e X < −1σ) / 2... na realidade P(X>2) ≈ 2,3%.","P(−1<X<1) = 68%  >>  P(X>2) ≈ 2,3%."],formula:"P(|X|<1) ≈ 68%  >>  P(X>2) ≈ 2,3%"},
+  {text:"Uma urna tem 2 brancas e 3 pretas. Retiram-se 3 SEM reposição. Qual é P(exatamente 2 brancas)?",a:"3/10 = 30%",b:"6/10 = 60%",probA:30,probB:60,correct:"a",steps:["C(2,2)×C(3,1) / C(5,3) = 1×3 / 10 = 3/10 = 30%."],formula:"P(2 brancas) = C(2,2)·C(3,1)/C(5,3) = 3/10"},
+  {text:"P(A) = 0,3, P(B) = 0,5. Se A e B são MUTUAMENTE EXCLUSIVOS, qual é P(A|A∪B)?",a:"3/8 = 37,5%",b:"3/10 = 30%",probA:37,probB:30,correct:"a",steps:["P(A ∪ B) = 0,3 + 0,5 = 0,8 (mutuamente exclusivos).","P(A | A∪B) = P(A ∩ (A∪B)) / P(A∪B) = P(A) / P(A∪B) = 0,3/0,8 = 3/8 = 37,5%."],formula:"P(A|A∪B) = P(A)/P(A∪B) = 3/8 = 37,5%"},
+  {text:"Qual é o número de anagramas da palavra 'PROBABILIDADE' (13 letras com repetições)?",a:"Muito mais que 1 bilhão",b:"Apenas 1.000",probA:100,probB:0,correct:"a",steps:["13 letras: P-R-O-B-A-B-I-L-I-D-A-D-E.","Letras repetidas: B×2, I×2, A×2, D×2.","Anagramas = 13! / (2!×2!×2!×2!) = 6.227.020.800 / 16 = 389.188.800.","Muito mais que 1 bilhão — na verdade ≈ 389 milhões."],formula:"13!/(2!⁴) = 389.188.800 anagramas"},
+  {text:"X e Y são independentes com P(X=1)=0,4 e P(Y=1)=0,6. Qual é P(X+Y=1)?",a:"0,48 (48%)",b:"0,24 (24%)",probA:48,probB:24,correct:"a",steps:["X+Y=1 quando (X=0,Y=1) ou (X=1,Y=0).","P(X=0,Y=1) = 0,6×0,6 = 0,36.","P(X=1,Y=0) = 0,4×0,4 = 0,16.","P(X+Y=1) = 0,36+0,16 = 0,48."],formula:"P(X+Y=1) = 0,6×0,6 + 0,4×0,4 = 0,48"},
+  {text:"Qual é a variância de uma distribuição Uniforme Discreta em {1,2,3,4,5,6}?",a:"≈ 2,92",b:"≈ 3,50",probA:29,probB:35,correct:"a",steps:["E[X] = (1+2+3+4+5+6)/6 = 3,5.","E[X²] = (1+4+9+16+25+36)/6 = 91/6 ≈ 15,167.","Var(X) = E[X²]−(E[X])² = 91/6 − 49/4 = 182/12 − 147/12 = 35/12 ≈ 2,917."],formula:"Var(X) = (n²−1)/12 = 35/12 ≈ 2,92 para n=6"},
+  {text:"Um jogo tem probabilidade de vitória 1/3 por rodada. Qual é P(primeira vitória ocorrer na 3ª rodada)?",a:"P = 4/27 ≈ 14,8%",b:"P = 1/9 ≈ 11%",probA:15,probB:11,correct:"a",steps:["Distribuição Geométrica: P(X=k) = (1−p)^(k-1) × p.","P(X=3) = (2/3)² × (1/3) = 4/9 × 1/3 = 4/27 ≈ 14,8%."],formula:"P(X=3) = (2/3)²·(1/3) = 4/27 ≈ 14,8%"},
+  {text:"Qual é o coeficiente binomial C(7,3)?",a:"35",b:"21",probA:35,probB:21,correct:"a",steps:["C(7,3) = 7! / (3! × 4!) = 5040 / (6×24) = 5040/144 = 35."],formula:"C(7,3) = 7!/(3!·4!) = 35"},
+  {text:"Num processo de Bernoulli com p=0,3 e n=5 tentativas, qual é E[X] e Var(X)?",a:"E[X]=1,5 e Var=1,05",b:"E[X]=1,5 e Var=1,5",probA:14,probB:15,correct:"a",steps:["Para binomial: E[X] = n×p = 5×0,3 = 1,5.","Var(X) = n×p×(1−p) = 5×0,3×0,7 = 1,05."],formula:"E[X]=np=1,5 ; Var(X)=np(1-p)=1,05"},
+  {text:"Se A e B são independentes com P(A)=0,4 e P(B)=0,6, qual é P(Aᶜ ∩ Bᶜ)?",a:"0,24 (24%)",b:"0,76 (76%)",probA:24,probB:76,correct:"a",steps:["Aᶜ e Bᶜ também são independentes (propriedade).","P(Aᶜ) = 1−0,4 = 0,6; P(Bᶜ) = 1−0,6 = 0,4.","P(Aᶜ ∩ Bᶜ) = 0,6×0,4 = 0,24."],formula:"P(Aᶜ∩Bᶜ) = (1−P(A))·(1−P(B)) = 0,24"},
+  {text:"Pelo Teorema de Bayes: P(A|B) = P(B|A)·P(A)/P(B). Se P(A)=0,2, P(B|A)=0,7, P(B)=0,35, qual é P(A|B)?",a:"0,4 (40%)",b:"0,7 (70%)",probA:40,probB:70,correct:"a",steps:["P(A|B) = P(B|A)·P(A) / P(B) = 0,7×0,2 / 0,35 = 0,14/0,35 = 0,4."],formula:"P(A|B) = 0,7·0,2/0,35 = 0,40"},
+  {text:"Uma caixa tem 10 chips: 3 defeituosos. Inspecionam-se 4 sem reposição. Qual é P(exatamente 1 defeituoso)?",a:"≈ 50%",b:"≈ 30%",probA:50,probB:30,correct:"a",steps:["C(3,1)×C(7,3) / C(10,4).","= 3×35 / 210 = 105/210 = 0,50 = 50%."],formula:"P(1 def.) = C(3,1)·C(7,3)/C(10,4) = 105/210 = 50%"},
+  {text:"Qual é a soma de todas as probabilidades de uma distribuição de probabilidade discreta?",a:"Sempre exatamente 1",b:"Pode variar entre 0 e 1",probA:100,probB:0,correct:"a",steps:["Axioma da probabilidade: P(Ω) = 1 (espaço amostral).","Para qualquer distribuição discreta, Σ P(xᵢ) = 1.","Não pode ser 'entre 0 e 1' — a soma é sempre exatamente 1."],formula:"Σ P(xᵢ) = 1 — axioma fundamental"},
+  {text:"Uma variável X tem distribuição geométrica com p=0,5. Qual é P(X > 3)?",a:"1/8 = 12,5%",b:"1/4 = 25%",probA:12,probB:25,correct:"a",steps:["P(X > k) = (1−p)^k para a geométrica.","P(X > 3) = (1−0,5)³ = (0,5)³ = 1/8 = 12,5%."],formula:"P(X>3) = (1-p)³ = (0,5)³ = 12,5%"},
+  {text:"Qual é o número de maneiras de distribuir 5 bolas idênticas em 3 caixas distintas?",a:"21 maneiras",b:"15 maneiras",probA:21,probB:15,correct:"a",steps:["Combinações com repetição: C(n+k−1, k) = C(5+3−1, 5) = C(7,5) = 21."],formula:"C(n+k−1,k) = C(7,5) = 21"},
+  {text:"Se X ~ N(μ, σ²), qual transformação padroniza X para Z ~ N(0,1)?",a:"Z = (X−μ)/σ",b:"Z = (X+μ)×σ",probA:100,probB:0,correct:"a",steps:["A padronização subtrai a média e divide pelo desvio padrão.","Z = (X−μ)/σ garante E[Z]=0 e Var(Z)=1.","Z = (X+μ)×σ alteraria média e variância de forma errada."],formula:"Z = (X−μ)/σ — padronização normal"},
+  {text:"Qual é a desigualdade de Chebyshev para P(|X−μ| ≥ 2σ)?",a:"P ≤ 1/4 = 25%",b:"P ≤ 1/2 = 50%",probA:25,probB:50,correct:"a",steps:["Chebyshev: P(|X−μ| ≥ kσ) ≤ 1/k².","Para k=2: P ≤ 1/4 = 25%.","Isso vale para QUALQUER distribuição com média e variância finitas."],formula:"P(|X−μ| ≥ kσ) ≤ 1/k² → P ≤ 1/4 para k=2"},
+];
+
+/* ── CONFIG POR DIFICULDADE ── */
+const DIFF_CONFIG = {
+  facil:  {bank:Q_FACIL,  total:20, time:25, lives:5, pts:50,  label:'Fácil',   icon:'🌙'},
+  medio:  {bank:Q_MEDIO,  total:20, time:18, lives:4, pts:100, label:'Médio',   icon:'⚔️'},
+  dificil:{bank:Q_DIFICIL,total:20, time:13, lives:3, pts:200, label:'Difícil', icon:'🔮'},
+  insano: {bank:Q_INSANO, total:20, time:10, lives:2, pts:400, label:'Insano',  icon:'💀'},
+};
+const BONUS_COMBO=[0,0,0,30,60,100,150,200,250];
+const CIRC=2*Math.PI*28;
+
+let st={};
+let timerRAF=null;
+let timerStart=0;
+let timerElapsed=0;
+let selectedDiff=null;
+
+/* ── UTILS ── */
+function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+function ring(prob,color){const offset=CIRC-(prob/100)*CIRC;return `<svg viewBox="0 0 64 64"><circle class="ring-bg" cx="32" cy="32" r="28"/><circle class="ring-fill" cx="32" cy="32" r="28" stroke="${color}" stroke-dasharray="${CIRC.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"/></svg>`}
+function flash(t){const f=document.getElementById('flash');f.className=t;f.style.opacity='1';setTimeout(()=>f.style.opacity='0',280)}
+
+/* ── TIMER ── */
+function stopTimer(){if(timerRAF){cancelAnimationFrame(timerRAF);timerRAF=null}}
+function startTimer(){
+  stopTimer();
+  const cfg=DIFF_CONFIG[st.diff];
+  timerStart=performance.now()-timerElapsed*1000;
+  function tick(){
+    timerElapsed=(performance.now()-timerStart)/1000;
+    const remaining=Math.max(0,cfg.time-timerElapsed);
+    updateTimerUI(remaining,cfg.time);
+    if(remaining<=0){stopTimer();if(!st.revealed)onTimeout();return}
+    timerRAF=requestAnimationFrame(tick);
+  }
+  timerRAF=requestAnimationFrame(tick);
+}
+function resetTimer(){timerElapsed=0}
+function updateTimerUI(remaining,total){
+  const fill=document.getElementById('tFill');
+  const num=document.getElementById('tNum');
+  const wrap=document.getElementById('tWrap');
+  if(!fill||!num)return;
+  const pct=remaining/total;
+  fill.style.strokeDashoffset=(CIRC*(1-pct)).toFixed(2);
+  const color=remaining<=4?'var(--wrong)':remaining<=7?'#e67e22':'var(--gold)';
+  fill.style.stroke=color;
+  num.textContent=Math.ceil(remaining);
+  num.style.color=color;
+  if(wrap)wrap.className='timer-ring'+(remaining<=4?' timer-warn':'');
+}
+function onTimeout(){
+  st.chosen='timeout';st.revealed=true;
+  st.combo=0;st.lives--;
+  st.history.push('no');
+  flash('red');
+  render();
+}
+
+/* ── INIT ── */
+function init(diff){
+  stopTimer();resetTimer();
+  const cfg=DIFF_CONFIG[diff];
+  const qs=shuffle(cfg.bank).slice(0,cfg.total);
+  st={diff,qs,idx:0,chosen:null,revealed:false,history:[],score:0,lives:cfg.lives,combo:0,maxCombo:0,phase:'quiz'};
+}
+
+/* ── RENDER ── */
+function render(){
+  stopTimer();
+  const root=document.getElementById('root');
+  if(st.phase==='intro'){root.innerHTML=renderIntro();bind();return}
+  if(st.phase==='gameover'){root.innerHTML=renderGameOver();bind();return}
+  if(st.phase==='final'){root.innerHTML=renderFinal();bind();return}
+  root.innerHTML=renderQuiz();
+  bind();
+  if(!st.revealed){resetTimer();startTimer()}
+}
+
+/* ── INTRO ── */
+function renderIntro(){
+  const cards=['facil','medio','dificil','insano'].map(d=>{
+    const c=DIFF_CONFIG[d];
+    const sel=selectedDiff===d?'selected':'';
+    const statTime=`⏱ ${c.time}s`;
+    const statVidas=`♥ ${c.lives} vidas`;
+    const statPts=`✦ ${c.pts} pts`;
+    return `<div class="diff-card ${sel}" data-diff="${d}">
+      <div class="diff-icon">${c.icon}</div>
+      <div class="diff-name">${c.label}</div>
+      <div class="diff-desc">${d==='facil'?'Conceitos básicos, intuição e sorte':''}${d==='medio'?'Fórmulas, combinatória e lógica':''}${d==='dificil'?'Bayes, paradoxos e cálculo':''}${d==='insano'?'Distribuições, teoria avançada':''}
+      </div>
+      <div class="diff-stats">
+        <span class="diff-stat">${statTime}</span>
+        <span class="diff-stat">${statVidas}</span>
+        <span class="diff-stat">${statPts}</span>
+      </div>
+    </div>`;
+  }).join('');
+  return `<div class="intro">
+    <div class="intro-orb">🔮</div>
+    <div class="intro-title">✦ Escolha seu Destino ✦</div>
+    <div class="intro-sub2">Selecione a dificuldade e enfrente o oráculo</div>
+    <div class="diff-grid">${cards}</div>
+    <button class="start-btn${selectedDiff?' ready':''}" id="startBtn">✦ Invocar o Oráculo ✦</button>
+  </div>`;
+}
+
+/* ── QUIZ ── */
+function renderQuiz(){
+  const q=st.qs[st.idx];
+  const cfg=DIFF_CONFIG[st.diff];
+  const pct=(st.idx/cfg.total)*100;
+  const cA=st.revealed?(q.correct==='a'?'var(--correct)':st.chosen==='a'?'var(--wrong)':'rgba(201,168,76,.3)'):'var(--gold)';
+  const cB=st.revealed?(q.correct==='b'?'var(--correct)':st.chosen==='b'?'var(--wrong)':'rgba(201,168,76,.3)'):'var(--gold)';
+  const clsA=st.revealed?(q.correct==='a'?(st.chosen==='a'?'chosen-right':'reveal-right'):st.chosen==='a'?'chosen-wrong':''):'';
+  const clsB=st.revealed?(q.correct==='b'?(st.chosen==='b'?'chosen-right':'reveal-right'):st.chosen==='b'?'chosen-wrong':''):'';
+  const dis=st.revealed?'disabled':'';
+  const hearts=[1,2,3,4,5].filter(i=>i<=DIFF_CONFIG[st.diff].lives).map(i=>`<span class="heart ${i>st.lives?'lost':''}">♥</span>`).join('');
+  const combo=st.combo>=2?`<div class="combo-wrap"><div class="combo-fire">🔥</div><span class="combo-count">${st.combo}x</span></div>`:`<div class="combo-wrap"><div class="combo-fire" style="opacity:.3">✧</div><span class="combo-count off"></span></div>`;
+  let resHTML='';
+  if(st.revealed){
+    const ok=st.chosen===q.correct;
+    const label=q.correct==='a'?q.a:q.b;
+    const pts=calcPts(q,ok);
+    const stepsH=q.steps.map(s=>`<div class="res-step"><span class="step-glyph">›</span><span>${s}</span></div>`).join('');
+    let bonusH='';
+    if(ok&&(pts.combo>0)){bonusH=`<div class="bonus-banner">✦ Combo ${st.combo}x · +${pts.combo} pts bônus ✦</div>`}
+    resHTML=`${bonusH}<div class="resolution">
+      <div class="res-header">
+        <span class="res-badge ${ok?'right':'wrong'}">${ok?(st.chosen==='timeout'?'✧ Tempo':'✦ Correto'):'✧ Incorreto'}</span>
+        <span class="res-answer">Opção certa: <strong>${label}</strong></span>
+        ${ok?`<span class="res-pts">+${pts.base+pts.combo} pts</span>`:''}
+      </div>
+      <div class="res-divider"></div>
+      <div class="res-title">✦ Desvendando o Mistério ✦</div>
+      <div class="res-steps">${stepsH}</div>
+      <div class="res-formula">${q.formula}</div>
+    </div>
+    <button class="next-btn" id="nxtBtn">${st.idx+1>=cfg.total?'Revelar Destino ✦':'Próxima Visão ✦'}</button>`;
+  }
+  return `<div class="hud">
+    <div class="hud-section"><div class="hud-label">Pontos</div><div class="hud-value">${st.score}</div></div>
+    <div class="hud-section"><div class="hud-label">Vidas</div><div class="lives-row">${hearts}</div></div>
+    <div class="hud-section"><div class="hud-label">Combo</div>${combo}</div>
+    <div class="hud-section"><span class="diff-pill ${st.diff}">${cfg.icon} ${cfg.label}</span></div>
+    <div class="hud-section"><div class="hud-label">Tempo</div>
+      <div id="tWrap" class="timer-ring">
+        <svg viewBox="0 0 64 64"><circle class="t-bg" cx="32" cy="32" r="28"/>
+          <circle class="t-fill" id="tFill" cx="32" cy="32" r="28" stroke="var(--gold)" stroke-dasharray="${CIRC.toFixed(2)}" stroke-dashoffset="0"/>
+        </svg>
+        <div class="t-num" id="tNum">${cfg.time}</div>
+      </div>
+    </div>
+  </div>
+  <div class="prog-row"><span class="prog-label">✦ Visão ${st.idx+1} de ${cfg.total}</span><span class="prog-num">${st.idx}/${cfg.total}</span></div>
+  <div class="prog-track"><div class="prog-fill ${st.diff}" style="width:${pct}%"></div></div>
+  <div class="q-wrap">
+    <div class="q-eyebrow">✦ ${cfg.label} · Visão ${st.idx+1} ✦</div>
+    <div class="q-card"><div class="q-text">${q.text}</div></div>
+    <div class="choices">
+      <button class="choice ${clsA}" data-pick="a" ${dis}>
+        <div class="prob-ring">${ring(q.probA,cA)}<div class="prob-pct">${q.probA}<span>%</span></div></div>
+        <div class="choice-label">${q.a}</div>
+        <div class="prob-caption">probabilidade</div>
+      </button>
+      <button class="choice ${clsB}" data-pick="b" ${dis}>
+        <div class="prob-ring">${ring(q.probB,cB)}<div class="prob-pct">${q.probB}<span>%</span></div></div>
+        <div class="choice-label">${q.b}</div>
+        <div class="prob-caption">probabilidade</div>
+      </button>
+    </div>
+  </div>
+  ${resHTML}`;
+}
+
+function calcPts(q,ok){
+  if(!ok)return{base:0,combo:0};
+  const base=DIFF_CONFIG[st.diff].pts;
+  const ci=Math.min(st.combo,BONUS_COMBO.length-1);
+  const combo=BONUS_COMBO[ci]||0;
+  return{base,combo};
+}
+
+/* ── GAME OVER ── */
+function renderGameOver(){
+  return `<div class="gameover">
+    <div class="go-skull">💀</div>
+    <div class="go-title">✦ O Oráculo Venceu ✦</div>
+    <div class="go-msg">"As sombras consumiram tua chama. A jornada termina aqui."</div>
+    <div class="go-score">${st.score}</div>
+    <div class="go-score-label">pontos acumulados · ${DIFF_CONFIG[st.diff].label}</div>
+    <div class="hist-row">${st.history.map((h,i)=>`<div class="h-dot ${h}" title="Visão ${i+1}">${h==='ok'?'✦':'✧'}</div>`).join('')}</div>
+    <button class="restart-btn" id="rstBtn">✦ Nova Sessão ✦</button>
+  </div>`;
+}
+
+/* ── FINAL ── */
+function renderFinal(){
+  const acertos=st.history.filter(h=>h==='ok').length;
+  const cfg=DIFF_CONFIG[st.diff];
+  const pct=Math.round(acertos/cfg.total*100);
+  let glyph,title,msg;
+  if(pct>=90){glyph='✦';title='Mestre do Oráculo';msg='Tua mente transcendeu o acaso. Os números obedecem tua vontade.'}
+  else if(pct>=75){glyph='◈';title='Vidente das Sombras';msg='A lógica dos números flui em tuas veias com graça ancestral.'}
+  else if(pct>=60){glyph='◇';title='Aprendiz do Arcano';msg='Os fundamentos ressoam em ti. Continua a prática das sombras.'}
+  else{glyph='✧';title='Iniciante dos Mistérios';msg='Cada erro é um portal de aprendizado. O oráculo aguarda teu retorno.'}
+  return `<div class="final">
+    <div class="final-glyph">${glyph}</div>
+    <div class="final-title">✦ ${title} ✦</div>
+    <div class="final-verdict">"${msg}"</div>
+    <div class="final-grid">
+      <div class="f-box"><div class="f-box-lbl">Pontos</div><div class="f-box-val">${st.score}</div></div>
+      <div class="f-box"><div class="f-box-lbl">Acertos</div><div class="f-box-val">${acertos}/${cfg.total}</div></div>
+      <div class="f-box"><div class="f-box-lbl">Combo Max</div><div class="f-box-val">${st.maxCombo}x</div></div>
+      <div class="f-box"><div class="f-box-lbl">Dificuldade</div><div class="f-box-val" style="font-size:14px;margin-top:4px">${cfg.icon} ${cfg.label}</div></div>
+    </div>
+    <div class="final-msg">${msg}</div>
+    <div class="hist-row">${st.history.map((h,i)=>`<div class="h-dot ${h}" title="Visão ${i+1}">${h==='ok'?'✦':'✧'}</div>`).join('')}</div>
+    <button class="restart-btn" id="rstBtn">✦ Nova Sessão ✦</button>
+  </div>`;
+}
+
+/* ── BIND ── */
+function bind(){
+  document.querySelectorAll('.diff-card').forEach(card=>{
+    card.addEventListener('click',()=>{
+      selectedDiff=card.dataset.diff;
+      document.querySelectorAll('.diff-card').forEach(c=>c.classList.remove('selected'));
+      card.classList.add('selected');
+      const btn=document.getElementById('startBtn');
+      if(btn){btn.classList.add('ready')}
+    });
+  });
+  const startBtn=document.getElementById('startBtn');
+  if(startBtn)startBtn.addEventListener('click',()=>{
+    if(!selectedDiff)return;
+    init(selectedDiff);render();
+  });
+  document.querySelectorAll('.choice').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      if(st.revealed)return;
+      stopTimer();
+      st.chosen=btn.dataset.pick;st.revealed=true;
+      const q=st.qs[st.idx];
+      const ok=st.chosen===q.correct;
+      if(ok){
+        st.combo++;
+        if(st.combo>st.maxCombo)st.maxCombo=st.combo;
+        const pts=calcPts(q,true);
+        st.score+=pts.base+pts.combo;
+        st.history.push('ok');flash('green');
+      }else{
+        st.combo=0;st.lives--;
+        st.history.push('no');flash('red');
+      }
+      render();
+    });
+  });
+  const nxt=document.getElementById('nxtBtn');
+  if(nxt)nxt.addEventListener('click',()=>{
+    st.idx++;
+    if(st.lives<=0){st.phase='gameover';render();return}
+    if(st.idx>=DIFF_CONFIG[st.diff].total){st.phase='final';render();return}
+    st.chosen=null;st.revealed=false;
+    render();
+  });
+  const rst=document.getElementById('rstBtn');
+  if(rst)rst.addEventListener('click',()=>{selectedDiff=null;st={phase:'intro'};render()});
+}
+
+/* ── BOOT ── */
+st={phase:'intro'};
+render();
+</script>
+</body>
+</html>
